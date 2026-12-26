@@ -1,0 +1,42 @@
+name: Build Dylib
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract source
+        run: |
+          unzip -q "Dolphin iOS src.zip" -d src_out
+          PROJ=$(find src_out -name "Dolphins.xcodeproj" -maxdepth 5 | head -n 1)
+          echo "PROJ=$PROJ" >> "$GITHUB_ENV"
+
+      - name: Build dylib
+        run: |
+          xcodebuild \
+            -project "$PROJ" \
+            -scheme "Dolphins" \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            MACH_O_TYPE=mh_dylib \
+            GCC_TREAT_WARNINGS_AS_ERRORS=NO \
+            BUILD_DIR="$RUNNER_WORKSPACE/build" \
+            build
+
+      - name: Collect dylib
+        run: |
+          mkdir -p out
+          find "$RUNNER_WORKSPACE/build" -name "*.dylib" -exec cp {} out/ \;
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dolphins-dylib
+          path: out/*.dylib
